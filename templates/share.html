@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shared chat · nexoraAI</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static\style.css" />
+</head>
+<body>
+
+<div class="share-page">
+  <header class="share-header">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="20" height="20">
+          <circle cx="8" cy="16" r="3.2" fill="url(#nx-grad4)"/>
+          <circle cx="24" cy="8" r="3.2" fill="url(#nx-grad4)"/>
+          <circle cx="24" cy="24" r="3.2" fill="url(#nx-grad4)"/>
+          <path d="M10.7 15 L21.3 9" stroke="url(#nx-grad4)" stroke-width="1.6" fill="none" opacity="0.85"/>
+          <path d="M10.7 17 L21.3 23" stroke="url(#nx-grad4)" stroke-width="1.6" fill="none" opacity="0.85"/>
+          <defs>
+            <linearGradient id="nx-grad4" x1="0" y1="0" x2="32" y2="32">
+              <stop offset="0" stop-color="#8B7CFF"/>
+              <stop offset="1" stop-color="#38E7CE"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span class="brand-name">nexora<span class="brand-ai">AI</span></span>
+    </a>
+    <span class="share-badge">Shared conversation · read-only</span>
+  </header>
+
+  <main class="share-main" id="shareMain">
+    <p class="share-loading">Loading conversation…</p>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+
+<script>
+(async () => {
+  const token = "{{ token }}";
+  const main = document.getElementById("shareMain");
+
+  marked.setOptions({ breaks: true, gfm: true });
+
+  function escapeHtml(str) {
+    const d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  try {
+    const res = await fetch(`/api/share/${token}`);
+    const data = await res.json();
+
+    if (!data.success) {
+      main.innerHTML = `<p class="share-error">${escapeHtml(data.message || "This link is invalid or has been revoked.")}</p>`;
+      return;
+    }
+
+    document.title = `${data.title || "Shared chat"} · nexoraAI`;
+
+    const thread = document.createElement("div");
+    thread.className = "thread";
+
+    data.messages.forEach((m) => {
+      const msg = document.createElement("div");
+      msg.className = `msg ${m.role === "user" ? "user" : "assistant"}`;
+
+      const html = m.role === "user" ? escapeHtml(m.content) : marked.parse(m.content || "");
+
+      msg.innerHTML = `
+        <div class="msg-avatar">${m.role === "user" ? "U" : "N"}</div>
+        <div class="msg-body">
+          <div class="msg-role">${m.role === "user" ? "User" : "nexoraAI"}</div>
+          <div class="msg-content">${html}</div>
+        </div>`;
+      thread.appendChild(msg);
+    });
+
+    main.innerHTML = "";
+    main.appendChild(thread);
+
+    main.querySelectorAll("pre code").forEach((b) => { try { hljs.highlightElement(b); } catch (e) {} });
+  } catch (e) {
+    main.innerHTML = `<p class="share-error">Couldn't load this conversation. Try again in a moment.</p>`;
+  }
+})();
+</script>
+</body>
+</html>
